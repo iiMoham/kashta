@@ -37,18 +37,21 @@ form{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 <p id="status" role="status"></p>
 <style>
 ul{list-style:none;padding:0;margin:0}
-li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-inline-start:5px solid;border-radius:12px;padding:8px 10px;margin-bottom:8px}
+li{display:flex;gap:4px;align-items:center;background:var(--card);border:1px solid var(--line);border-inline-start:5px solid;border-radius:12px;padding:3px 8px;margin-bottom:6px}
 h2.p1{color:var(--hi)}h2.p2{color:var(--mid)}h2.p3{color:var(--low)}
 ul.p1 li{border-inline-start-color:var(--hi)}ul.p2 li{border-inline-start-color:var(--mid)}ul.p3 li{border-inline-start-color:var(--low)}
-.top{display:flex;gap:10px;align-items:center;flex:1 1 100%}.top{cursor:pointer;min-height:44px}
-.top input{appearance:none;-webkit-appearance:none;flex:none;display:grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;margin:0;border:2px solid var(--mut);border-radius:50%;cursor:pointer}
+.top{display:flex;gap:8px;align-items:center;flex:1;min-width:0}.top{cursor:pointer;min-height:44px}
+.top input{appearance:none;-webkit-appearance:none;flex:none;display:grid;place-items:center;width:30px;height:30px;min-height:0;padding:0;margin:0;border:2px solid var(--mut);border-radius:50%;cursor:pointer}
 .top input::before{content:"✓";font-size:1.2rem;font-weight:700;line-height:1;color:var(--mut);opacity:.35}
 .top input:checked{background:var(--low);border-color:var(--low)}.top input:checked::before{color:var(--card);opacity:1}
 .top input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.top em{font-style:normal;font-size:.9rem;color:var(--mut)}li.done em{color:var(--low);font-weight:700}
-.top span{flex:1;overflow-wrap:anywhere;font-weight:600}li.done span{text-decoration:line-through;color:var(--mut)}
-li .who{flex:1 1 120px;min-width:0}li select{flex:1 1 130px;font-size:.9rem}
-.del{color:var(--hi);font-size:.9rem}
+.top span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600;line-height:1.35}li.done .top span{text-decoration:line-through;color:var(--mut)}
+li .who{flex:none;width:clamp(62px,21vw,96px);min-height:38px;padding:4px 7px}
+.dot{position:relative;flex:none;display:grid;place-items:center;width:32px;height:44px;border-radius:10px}
+.dot select{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}
+.dot:focus-within{outline:3px solid var(--acc)}
+.del{flex:none;min-width:32px;padding:0 2px;background:none;border:0;color:var(--hi);font-size:.95rem}.del[data-sure]{font-weight:700}
+@media(min-width:560px){li .who{width:150px}}
 .empty{font-size:.9rem}
 </style>
 <h2 class="p1">🔴 أولوية</h2><ul class="p1" id="l1"></ul><p class="empty" id="e1">ما فيه شي</p>
@@ -80,7 +83,7 @@ function change(id,patch){const d=items.get(id);if(d)put(id,{...d,...patch})}
 
 function makeRow(id){
   const li=document.createElement('li');
-  li.innerHTML='<label class="top"><input type="checkbox" aria-label="جبته"><span></span><em aria-hidden="true"></em></label><input class="who" maxlength="30" placeholder="مين بيجيبه؟" aria-label="مين بيجيبه"><select aria-label="الأولوية"></select><button type="button" class="del">🗑️ حذف</button>';
+  li.innerHTML='<label class="top"><input type="checkbox" aria-label="جبته"><span></span></label><input class="who" maxlength="30" placeholder="مين؟" aria-label="مين بيجيبه"><span class="dot"><i aria-hidden="true" style="font-style:normal"></i><select aria-label="الأولوية"></select></span><button type="button" class="del" aria-label="حذف">🗑️</button>';
   const done=li.querySelector('[type=checkbox]'),who=li.querySelector('.who'),sel=li.querySelector('select'),del=li.querySelector('.del');
   sel.innerHTML=$('pri').innerHTML;
   done.onchange=()=>change(id,{done:done.checked});
@@ -89,10 +92,10 @@ function makeRow(id){
   let t;
   del.onclick=()=>{
     if(del.dataset.sure){clearTimeout(t);remove(id);return}
-    del.dataset.sure=1;del.textContent='متأكد؟ اضغط مرة ثانية';
-    t=setTimeout(()=>{delete del.dataset.sure;del.textContent='🗑️ حذف'},3000);
+    del.dataset.sure=1;del.textContent='أكيد؟';del.setAttribute('aria-label','متأكد؟ اضغط مرة ثانية للحذف');
+    t=setTimeout(()=>{delete del.dataset.sure;del.textContent='🗑️';del.setAttribute('aria-label','حذف')},3000);
   };
-  return {li,done,who,sel,name:li.querySelector('span'),got:li.querySelector('em')};
+  return {li,done,who,sel,name:li.querySelector('span'),dot:li.querySelector('.dot i')};
 }
 function render(){
   for(const [id,r] of rows)if(!items.has(id)){r.li.remove();rows.delete(id)}
@@ -100,9 +103,9 @@ function render(){
   [...items].sort((a,b)=>(a[1].at||0)-(b[1].at||0)).forEach(([id,d])=>{
     let r=rows.get(id);if(!r){r=makeRow(id);rows.set(id,r)}
     const p=[1,2,3].includes(d.p)?d.p:2;
-    r.name.textContent=d.name;r.done.checked=!!d.done;r.li.classList.toggle('done',!!d.done);r.got.textContent=d.done?'جبته':'جبته؟';
+    r.name.textContent=d.name;r.done.checked=!!d.done;r.li.classList.toggle('done',!!d.done);
     if(document.activeElement!==r.who)r.who.value=d.who||'';
-    r.sel.value=p;
+    r.sel.value=p;r.dot.textContent=['','🔴','🟡','🟢'][p];
     const list=$('l'+p),at=list.children[counts[p]];
     if(at!==r.li)list.insertBefore(r.li,at||null);
     counts[p]++;if(d.done)ready_++;
