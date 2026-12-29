@@ -40,7 +40,12 @@ ul{list-style:none;padding:0;margin:0}
 li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-inline-start:5px solid;border-radius:12px;padding:8px 10px;margin-bottom:8px}
 h2.p1{color:var(--hi)}h2.p2{color:var(--mid)}h2.p3{color:var(--low)}
 ul.p1 li{border-inline-start-color:var(--hi)}ul.p2 li{border-inline-start-color:var(--mid)}ul.p3 li{border-inline-start-color:var(--low)}
-.top{display:flex;gap:10px;align-items:center;flex:1 1 100%}.top input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.top{display:flex;gap:10px;align-items:center;flex:1 1 100%}.top{cursor:pointer;min-height:44px}
+.top input{appearance:none;-webkit-appearance:none;flex:none;display:grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;margin:0;border:2px solid var(--mut);border-radius:50%;cursor:pointer}
+.top input::before{content:"✓";font-size:1.2rem;font-weight:700;line-height:1;color:var(--mut);opacity:.35}
+.top input:checked{background:var(--low);border-color:var(--low)}.top input:checked::before{color:var(--card);opacity:1}
+.top input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top em{font-style:normal;font-size:.9rem;color:var(--mut)}li.done em{color:var(--low);font-weight:700}
 .top span{flex:1;overflow-wrap:anywhere;font-weight:600}li.done span{text-decoration:line-through;color:var(--mut)}
 li .who{flex:1 1 120px;min-width:0}li select{flex:1 1 130px;font-size:.9rem}
 .del{color:var(--hi);font-size:.9rem}
@@ -75,7 +80,7 @@ function change(id,patch){const d=items.get(id);if(d)put(id,{...d,...patch})}
 
 function makeRow(id){
   const li=document.createElement('li');
-  li.innerHTML='<label class="top"><input type="checkbox" aria-label="جاهز"><span></span></label><input class="who" maxlength="30" placeholder="مين بيجيبه؟" aria-label="مين بيجيبه"><select aria-label="الأولوية"></select><button type="button" class="del">🗑️ حذف</button>';
+  li.innerHTML='<label class="top"><input type="checkbox" aria-label="جبته"><span></span><em aria-hidden="true"></em></label><input class="who" maxlength="30" placeholder="مين بيجيبه؟" aria-label="مين بيجيبه"><select aria-label="الأولوية"></select><button type="button" class="del">🗑️ حذف</button>';
   const done=li.querySelector('[type=checkbox]'),who=li.querySelector('.who'),sel=li.querySelector('select'),del=li.querySelector('.del');
   sel.innerHTML=$('pri').innerHTML;
   done.onchange=()=>change(id,{done:done.checked});
@@ -87,7 +92,7 @@ function makeRow(id){
     del.dataset.sure=1;del.textContent='متأكد؟ اضغط مرة ثانية';
     t=setTimeout(()=>{delete del.dataset.sure;del.textContent='🗑️ حذف'},3000);
   };
-  return {li,done,who,sel,name:li.querySelector('span')};
+  return {li,done,who,sel,name:li.querySelector('span'),got:li.querySelector('em')};
 }
 function render(){
   for(const [id,r] of rows)if(!items.has(id)){r.li.remove();rows.delete(id)}
@@ -95,7 +100,7 @@ function render(){
   [...items].sort((a,b)=>(a[1].at||0)-(b[1].at||0)).forEach(([id,d])=>{
     let r=rows.get(id);if(!r){r=makeRow(id);rows.set(id,r)}
     const p=[1,2,3].includes(d.p)?d.p:2;
-    r.name.textContent=d.name;r.done.checked=!!d.done;r.li.classList.toggle('done',!!d.done);
+    r.name.textContent=d.name;r.done.checked=!!d.done;r.li.classList.toggle('done',!!d.done);r.got.textContent=d.done?'جبته':'جبته؟';
     if(document.activeElement!==r.who)r.who.value=d.who||'';
     r.sel.value=p;
     const list=$('l'+p),at=list.children[counts[p]];
