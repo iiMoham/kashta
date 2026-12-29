@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أغراض الكشتة</title>
+<meta name="claude:search" content="قائمة مستلزمات الكشتة (طلعة البر والتخييم) مع الأصحاب. تضيف الأغراض وتحذفها وتصنفها حسب الأولوية وتحدد من بيجيبها وتعلّم على الجاهز.">
+<style>
+:root{--bg:#f6f0e4;--card:#fffaf0;--ink:#2e2417;--mut:#776750;--line:#e2d5bd;--acc:#a4521d;--on:#fff;--hi:#b3261e;--mid:#9a6a00;--low:#4d6b3c}
+@media (prefers-color-scheme:dark){:root{--bg:#17130e;--card:#221c14;--ink:#f1e7d4;--mut:#b3a488;--line:#3d3324;--acc:#e08a4a;--on:#1b120a;--hi:#ff8a80;--mid:#f0bd4f;--low:#a5c98e}}
+:root[data-theme=light]{--bg:#f6f0e4;--card:#fffaf0;--ink:#2e2417;--mut:#776750;--line:#e2d5bd;--acc:#a4521d;--on:#fff;--hi:#b3261e;--mid:#9a6a00;--low:#4d6b3c}
+:root[data-theme=dark]{--bg:#17130e;--card:#221c14;--ink:#f1e7d4;--mut:#b3a488;--line:#3d3324;--acc:#e08a4a;--on:#1b120a;--hi:#ff8a80;--mid:#f0bd4f;--low:#a5c98e}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 14px 60px}
+h1{margin:0;font-size:1.6rem}h2{font-size:1.05rem;margin:22px 0 8px}p{margin:4px 0;color:var(--mut)}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;box-sizing:border-box}
+button{cursor:pointer}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<style>
+form{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#name{flex:1 1 100%}#pri{flex:1}
+.go{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700;padding-inline:26px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips button{border-radius:99px;font-size:.9rem;min-height:36px;padding:2px 12px}
+#status{margin-top:10px;font-size:.9rem}
+</style>
+<h1>🏕️ أغراض الكشتة</h1>
+<p id="count">جاري التحميل…</p>
+<form id="add">
+<input id="name" maxlength="60" placeholder="وش بنجيب؟ مثلاً: حطب" aria-label="اسم الغرض" required>
+<select id="pri" aria-label="الأولوية"><option value="1">🔴 أولوية</option><option value="2" selected>🟡 متوسطة</option><option value="3">🟢 ممكن نجيبها وممكن لأ</option></select>
+<button class="go">+ أضف</button>
+</form>
+<div class="chips" id="chips"></div>
+<p id="status" role="status"></p>
+<style>
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-inline-start:5px solid;border-radius:12px;padding:8px 10px;margin-bottom:8px}
+h2.p1{color:var(--hi)}h2.p2{color:var(--mid)}h2.p3{color:var(--low)}
+ul.p1 li{border-inline-start-color:var(--hi)}ul.p2 li{border-inline-start-color:var(--mid)}ul.p3 li{border-inline-start-color:var(--low)}
+.top{display:flex;gap:10px;align-items:center;flex:1 1 100%}.top input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.top span{flex:1;overflow-wrap:anywhere;font-weight:600}li.done span{text-decoration:line-through;color:var(--mut)}
+li .who{flex:1 1 120px;min-width:0}li select{flex:1 1 130px;font-size:.9rem}
+.del{color:var(--hi);font-size:.9rem}
+.empty{font-size:.9rem}
+</style>
+<h2 class="p1">🔴 أولوية</h2><ul class="p1" id="l1"></ul><p class="empty" id="e1">ما فيه شي</p>
+<h2 class="p2">🟡 متوسطة</h2><ul class="p2" id="l2"></ul><p class="empty" id="e2">ما فيه شي</p>
+<h2 class="p3">🟢 ممكن نجيبها وممكن لأ</h2><ul class="p3" id="l3"></ul><p class="empty" id="e3">ما فيه شي</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const items=new Map(),rows=new Map(),chains=new Map();
+let col=null,ready=false,local=false;
+const say=t=>$('status').textContent=t;
+const KEY='kashta';
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify([...items]))}catch(e){}};
+
+function write(id,fn){
+  const p=(chains.get(id)||Promise.resolve()).then(fn).catch(()=>say('ما انحفظ التغيير. تأكد من النت ومن أن عندك صلاحية التعديل.'));
+  chains.set(id,p);
+}
+function put(id,data){
+  if(!ready)return;
+  items.set(id,data);render();
+  if(local)saveLocal();else write(id,()=>col.doc(id).set(data).then(()=>say('')));
+}
+function remove(id){
+  items.delete(id);render();
+  if(local)saveLocal();else write(id,()=>col.doc(id).delete());
+}
+function change(id,patch){const d=items.get(id);if(d)put(id,{...d,...patch})}
+
+function makeRow(id){
+  const li=document.createElement('li');
+  li.innerHTML='<label class="top"><input type="checkbox" aria-label="جاهز"><span></span></label><input class="who" maxlength="30" placeholder="مين بيجيبه؟" aria-label="مين بيجيبه"><select aria-label="الأولوية"></select><button type="button" class="del">🗑️ حذف</button>';
+  const done=li.querySelector('[type=checkbox]'),who=li.querySelector('.who'),sel=li.querySelector('select'),del=li.querySelector('.del');
+  sel.innerHTML=$('pri').innerHTML;
+  done.onchange=()=>change(id,{done:done.checked});
+  who.onchange=()=>change(id,{who:who.value.trim()});
+  sel.onchange=()=>change(id,{p:+sel.value});
+  let t;
+  del.onclick=()=>{
+    if(del.dataset.sure){clearTimeout(t);remove(id);return}
+    del.dataset.sure=1;del.textContent='متأكد؟ اضغط مرة ثانية';
+    t=setTimeout(()=>{delete del.dataset.sure;del.textContent='🗑️ حذف'},3000);
+  };
+  return {li,done,who,sel,name:li.querySelector('span')};
+}
+function render(){
+  for(const [id,r] of rows)if(!items.has(id)){r.li.remove();rows.delete(id)}
+  const counts=[0,0,0,0];let ready_=0;
+  [...items].sort((a,b)=>(a[1].at||0)-(b[1].at||0)).forEach(([id,d])=>{
+    let r=rows.get(id);if(!r){r=makeRow(id);rows.set(id,r)}
+    const p=[1,2,3].includes(d.p)?d.p:2;
+    r.name.textContent=d.name;r.done.checked=!!d.done;r.li.classList.toggle('done',!!d.done);
+    if(document.activeElement!==r.who)r.who.value=d.who||'';
+    r.sel.value=p;
+    const list=$('l'+p),at=list.children[counts[p]];
+    if(at!==r.li)list.insertBefore(r.li,at||null);
+    counts[p]++;if(d.done)ready_++;
+  });
+  for(const p of [1,2,3])$('e'+p).hidden=!!counts[p];
+  $('count').textContent=items.size?`الجاهز ${ready_} من ${items.size}`:'القائمة فاضية، ابدأ أضف';
+}
+function addItem(name,p){
+  if(!ready){say('لحظة، القائمة لسه تتحمل…');return false}
+  if([...items.values()].some(d=>d.name===name)){say(`"${name}" موجود في القائمة.`);return false}
+  say('');
+  put(Date.now().toString(36)+Math.random().toString(36).slice(2,7),{name,p,done:false,who:'',at:Date.now()});
+  return true;
+}
+$('add').onsubmit=e=>{
+  e.preventDefault();
+  const n=$('name').value.trim();
+  if(n&&addItem(n,+$('pri').value))$('name').value='';
+};
+[['ماء',1],['حطب',1],['فحم',1],['ولاعة',1],['خيمة',1],['فرشة',2],['دلة القهوة',2],['إبريق الشاي',2],['كشاف',1],['أكياس زبالة',2],['شنطة إسعافات',1],['بلوت',3]].forEach(([n,p])=>{
+  const b=document.createElement('button');b.type='button';b.textContent='+ '+n;
+  b.onclick=()=>addItem(n,p);$('chips').appendChild(b);
+});
+
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({name:$('name').value,pri:$('pri').value}));
+const restore=d=>{if(d?.name)$('name').value=d.name;if(d?.pri)$('pri').value=d.pri};
+hot?.ready?hot.ready(restore):restore(hot?.data);
+
+function goLocal(){
+  local=true;ready=true;
+  try{for(const [id,d] of JSON.parse(localStorage.getItem(KEY))||[])items.set(id,d)}catch(e){}
+  say('القائمة الآن محفوظة على هذا الجهاز فقط، وما تنشاف عند أصحابك. للمشاركة سجّل دخولك وافتح الرابط.');
+  render();
+}
+(async()=>{
+  const slow=setTimeout(()=>say('التحميل متأخر، انتظر شوي…'),10000);
+  const db=await window.claude?.use?.('db');
+  if(!db){clearTimeout(slow);goLocal();return}
+  col=db.collection('items');
+  col.onSnapshot(s=>{
+    clearTimeout(slow);
+    if(!ready){ready=true;say('')}
+    items.clear();s.docs.forEach(d=>items.set(d.id,d.data()));render();
+  },()=>{clearTimeout(slow);say('تعذر تحميل القائمة. حدّث الصفحة.')});
+})();
+</script>
+</body>
+</html>
