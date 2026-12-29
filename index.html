@@ -132,20 +132,59 @@ hot?.snapshot?.(()=>({name:$('name').value,pri:$('pri').value}));
 const restore=d=>{if(d?.name)$('name').value=d.name;if(d?.pri)$('pri').value=d.pri};
 hot?.ready?hot.ready(restore):restore(hot?.data);
 
+// Shared list without sign-in: the page's link ends in #<secret list code>.
+const DB='https://kashta-b60a6e-default-rtdb.firebaseio.com',ROOM='kashta-room',CODE=/^#[a-z0-9]{24}$/;
+function roomCode(){
+  let c=CODE.test(location.hash)?location.hash.slice(1):'';
+  if(!c)try{c=localStorage.getItem(ROOM)||''}catch(e){}
+  return c;
+}
+function openRoom(code){
+  const base=DB+'/lists/'+code+'/items';
+  const data=new Map();let es,emit,fail,off=false;
+  const send=async(id,opt)=>{
+    try{const r=await fetch(`${base}/${id}.json`,opt);if(!r.ok)throw Error(r.status)}
+    catch(e){listen();throw e}
+  };
+  function listen(){
+    es?.close();es=new EventSource(base+'.json');
+    const on=e=>{
+      const {path,data:v}=JSON.parse(e.data),[id,field]=path.split('/').filter(Boolean);
+      const set=(k,d)=>d===null?data.delete(k):data.set(k,d);
+      if(!id){if(e.type==='put')data.clear();for(const k in v||{})set(k,v[k])}
+      else if(field)set(id,{...data.get(id),[field]:v});
+      else set(id,e.type==='patch'?{...data.get(id),...v}:v);
+      if(off){off=false;say('')}
+      emit({docs:[...data].map(([id,d])=>({id,data:()=>d}))});
+    };
+    es.addEventListener('put',on);es.addEventListener('patch',on);
+    es.addEventListener('cancel',()=>{es.close();fail()});
+    es.onerror=()=>{if(es.readyState===2)fail();else{off=true;say('النت مقطوع، نحاول نرجع…')}};
+  }
+  return {
+    doc:id=>({set:d=>send(id,{method:'PUT',body:JSON.stringify(d)}),delete:()=>send(id,{method:'DELETE'})}),
+    onSnapshot(cb,err){emit=cb;fail=err;listen()}
+  };
+}
 function goLocal(){
   local=true;ready=true;
   try{for(const [id,d] of JSON.parse(localStorage.getItem(KEY))||[])items.set(id,d)}catch(e){}
-  say('القائمة الآن محفوظة على هذا الجهاز فقط، وما تنشاف عند أصحابك. للمشاركة سجّل دخولك وافتح الرابط.');
+  say('القائمة الآن محفوظة على هذا الجهاز فقط، وما تنشاف عند أصحابك. للمشاركة افتح رابط القائمة المشتركة.');
   render();
 }
+addEventListener('hashchange',()=>{if(CODE.test(location.hash))location.reload()});
 (async()=>{
   const slow=setTimeout(()=>say('التحميل متأخر، انتظر شوي…'),10000);
   const db=await window.claude?.use?.('db');
-  if(!db){clearTimeout(slow);goLocal();return}
-  col=db.collection('items');
+  const code=db?'':roomCode();
+  if(!db&&!code){clearTimeout(slow);goLocal();return}
+  col=db?db.collection('items'):openRoom(code);
   col.onSnapshot(s=>{
     clearTimeout(slow);
-    if(!ready){ready=true;say('')}
+    if(!ready){
+      ready=true;say('');
+      if(code){try{localStorage.setItem(ROOM,code)}catch(e){}if(location.hash!=='#'+code)history.replaceState(null,'','#'+code)}
+    }
     items.clear();s.docs.forEach(d=>items.set(d.id,d.data()));render();
   },()=>{clearTimeout(slow);say('تعذر تحميل القائمة. حدّث الصفحة.')});
 })();

@@ -1,0 +1,23 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "lists": {
+      "$list": {
+        "items": {
+          ".read": "root.child('rooms').child($list).val() === true",
+          "$item": {
+            ".write": "root.child('rooms').child($list).val() === true && $item.matches(/^[a-z0-9]{6,24}$/)",
+            ".validate": "newData.hasChildren(['name', 'p', 'done', 'at'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+            "who": { ".validate": "newData.isString() && newData.val().length <= 30" },
+            "p": { ".validate": "newData.val() === 1 || newData.val() === 2 || newData.val() === 3" },
+            "done": { ".validate": "newData.isBoolean()" },
+            "at": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}
